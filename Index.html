@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RICHGOOD - Système Officiel</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+    <style>
+        :root { --bg: #0c0d14; --card: #1a1b26; --gold: #f39c12; --text: #ffffff; --gray: #888; --green: #27ae60; --red: #e74c3c; }
+        body { background-color: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif; margin: 0; padding: 0; }
+        
+        /* Ecran de connexion */
+        #auth-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg); z-index: 5000; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .auth-box { width: 85%; max-width: 400px; background: var(--card); padding: 25px; border-radius: 20px; border: 1px solid #333; }
+        
+        /* Design Global */
+        .page { display: none; padding-bottom: 100px; animation: fadeIn 0.4s; }
+        .page.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        
+        .card { background: var(--card); margin: 15px; padding: 20px; border-radius: 15px; border: 1px solid #333; }
+        .btn-gold { background: var(--gold); color: #000; border: none; padding: 12px; border-radius: 8px; font-weight: bold; width: 100%; cursor: pointer; margin-top: 10px; }
+        
+        input, select { width: 100%; padding: 12px; margin: 8px 0; background: #25263a; border: 1px solid #444; color: white; border-radius: 8px; box-sizing: border-box; }
+        
+        .stat-grid { display: flex; gap: 10px; padding: 15px; }
+        .stat-box { background: var(--card); padding: 15px; border-radius: 12px; text-align: center; border-bottom: 4px solid var(--gold); flex: 1; }
+        
+        /* Barre de navigation */
+        .nav-bar { position: fixed; bottom: 0; width: 100%; background: #111; display: flex; justify-content: space-around; padding: 12px 0; border-top: 1px solid #333; }
+        .nav-item { text-align: center; color: var(--gray); font-size: 11px; cursor: pointer; flex: 1; }
+        .nav-item.active { color: var(--gold); }
+        .nav-item i { font-size: 22px; display: block; margin-bottom: 4px; }
+    </style>
+</head>
+<body>
+
+    <div id="auth-overlay">
+        <h1 style="color:var(--gold); letter-spacing:3px;">RICHGOOD</h1>
+        <div class="auth-box" id="login-form">
+            <h3 style="text-align:center;">Connexion</h3>
+            <input type="text" id="log-phone" placeholder="N° de téléphone">
+            <input type="password" id="log-pass" placeholder="Mot de passe">
+            <button class="btn-gold" onclick="login()">SE CONNECTER</button>
+            <p style="text-align:center; font-size:12px; margin-top:15px;" onclick="toggleAuth(true)">Nouveau ? <span style="color:var(--gold);">Créer un compte</span></p>
+        </div>
+        <div class="auth-box" id="signup-form" style="display:none;">
+            <h3 style="text-align:center;">Inscription</h3>
+            <input type="text" id="reg-phone" placeholder="N° Airtel / Vodacom">
+            <input type="password" id="reg-pass" placeholder="Créer un mot de passe">
+            <input type="text" id="reg-ref" placeholder="Code de parrainage">
+            <button class="btn-gold" onclick="signup()">S'INSCRIRE MAINTENANT</button>
+            <p style="text-align:center; font-size:12px; margin-top:15px;" onclick="toggleAuth(false)">Retour à la connexion</p>
+        </div>
+    </div>
+
+    <div id="page-home" class="page">
+        <div style="padding: 20px; text-align:center;">
+            <p id="user-display" style="font-weight:bold; color:var(--gold); font-size: 18px;"></p>
+            <div class="stat-grid">
+                <div class="stat-box"><span>Solde (FC)</span><h3 id="bal-h">0</h3></div>
+                <div class="stat-box"><span>Niveau VIP</span><h3 id="lvl-h">-</h3></div>
+            </div>
+            <button class="btn-gold" style="width: 50px; background: transparent; color: #111;" onclick="adminSecret()">.</button>
+        </div>
+        
+        <div class="card">
+            <h4>Tableau de bord</h4>
+            <p style="font-size: 13px; color: var(--gray);">Bienvenue dans votre espace de lecture rémunérée.</p>
+        </div>
+    </div>
+
+    <div id="page-admin" class="page">
+        <div class="card" style="border: 2px solid var(--red);">
+            <h2 style="color:var(--red); text-align:center;">PANNEAU RDNK</h2>
+            <p style="text-align:center; font-size: 12px;">Gestion universelle des membres</p>
+            
+            <input type="text" id="adm-search" placeholder="Entrer le numéro du membre">
+            <button class="btn-gold" onclick="admLoad()">RECHERCHER LE MEMBRE</button>
+            
+            <div id="adm-edit-area" style="display:none; margin-top:20px; border-top: 1px solid #444; padding-top: 15px;">
+                <p id="adm-target-label" style="color:var(--gold); font-weight:bold;"></p>
+                <label>Nouveau Solde :</label>
+                <input type="number" id="adm-new-bal">
+                <label>Changer Grade :</label>
+                <select id="adm-new-lvl">
+                    <option value="STAGIAIRE">STAGIAIRE</option>
+                    <option value="G1">G1</option><option value="G2">G2</option>
+                    <option value="G3">G3</option><option value="P1">P1</option>
+                </select>
+                <button class="btn-gold" onclick="admSave()" style="background:var(--green); color:white;">APPLIQUER LES MODIFICATIONS</button>
+            </div>
+            
+            <button class="btn-gold" onclick="showPage('page-home')" style="background:#444; margin-top: 20px;">FERMER LE PANNEAU</button>
+        </div>
+    </div>
+
+    <nav class="nav-bar" id="bottom-nav" style="display:none;">
+        <div class="nav-item active" onclick="showPage('page-home', this)"><i class="fas fa-home"></i>Accueil</div>
+        <div class="nav-item"><i class="fas fa-tasks"></i>Tâches</div>
+        <div class="nav-item"><i class="fas fa-wallet"></i>Portefeuille</div>
+    </nav>
+
+    <script>
+        // CONFIGURATION FIREBASE AVEC TES CLÉS
+        const firebaseConfig = {
+            apiKey: "AIzaSyA3jkfC3KXpz_vfgcPiS9Zhp7CvP6vA5Vk",
+            authDomain: "richgood-11860.firebaseapp.com",
+            databaseURL: "https://richgood-11860-default-rtdb.firebaseio.com", 
+            projectId: "richgood-11860",
+            storageBucket: "richgood-11860.firebasestorage.app",
+            messagingSenderId: "735917851997",
+            appId: "1:735917851997:web:c315dca3b0b0118b9b54b4"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+        let currentSession = null;
+        let admTrigger = 0;
+
+        // --- FONCTIONS AUTHENTIFICATION ---
+        function signup() {
+            const phone = document.getElementById('reg-phone').value.trim();
+            const pass = document.getElementById('reg-pass').value.trim();
+            
+            if(phone.length < 9) return alert("Numéro invalide");
+
+            db.ref('users/' + phone).once('value', snap => {
+                if(snap.exists()) {
+                    alert("Ce compte existe déjà !");
+                } else {
+                    const userData = {
+                        phone: phone,
+                        pass: pass,
+                        balance: 0,
+                        level: 'STAGIAIRE',
+                        created: Date.now()
+                    };
+                    db.ref('users/' + phone).set(userData).then(() => {
+                        alert("Inscription réussie ! Connectez-vous.");
+                        toggleAuth(false);
+                    });
+                }
+            });
+        }
+
+        function login() {
+            const phone = document.getElementById('log-phone').value.trim();
+            const pass = document.getElementById('log-pass').value.trim();
+
+            db.ref('users/' + phone).once('value', snap => {
+                const data = snap.val();
+                if(data && data.pass === pass) {
+                    currentSession = data;
+                    document.getElementById('auth-overlay').style.display = 'none';
+                    document.getElementById('bottom-nav').style.display = 'flex';
+                    showPage('page-home');
+                    syncUser(phone);
+                } else {
+                    alert("Identifiants incorrects");
+                }
+            });
+        }
+
+        // --- SYNCHRONISATION EN TEMPS RÉEL ---
+        function syncUser(phone) {
+            db.ref('users/' + phone).on('value', snap => {
+                const data = snap.val();
+                if(data) {
+                    document.getElementById('bal-h').innerText = data.balance.toLocaleString();
+                    document.getElementById('lvl-h').innerText = data.level;
+                    document.getElementById('user-display').innerText = "Membre ID: " + data.phone;
+                }
+            });
+        }
+
+        // --- PANNEAU ADMIN RDNK ---
+        function adminSecret() {
+            admTrigger++;
+            if(admTrigger >= 7) { showPage('page-admin'); admTrigger = 0; }
+        }
+
+        function admLoad() {
+            const target = document.getElementById('adm-search').value.trim();
+            db.ref('users/' + target).once('value', snap => {
+                if(snap.exists()) {
+                    const user = snap.val();
+                    document.getElementById('adm-edit-area').style.display = 'block';
+                    document.getElementById('adm-target-label').innerText = "Modification de : " + target;
+                    document.getElementById('adm-new-bal').value = user.balance;
+                    document.getElementById('adm-new-lvl').value = user.level;
+                    window.currentEdit = target;
+                } else {
+                    alert("Utilisateur introuvable dans la base de données.");
+                }
+            });
+        }
+
+        function admSave() {
+            const target = window.currentEdit;
+            const updates = {
+                balance: parseInt(document.getElementById('adm-new-bal').value),
+                level: document.getElementById('adm-new-lvl').value
+            };
+            
+            db.ref('users/' + target).update(updates).then(() => {
+                alert("Mise à jour réussie pour le membre " + target);
+            });
+        }
+
+        // --- NAVIGATION ---
+        function showPage(id, el) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            if(el) {
+                document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+                el.classList.add('active');
+            }
+        }
+
+        function toggleAuth(showSignup) {
+            document.getElementById('login-form').style.display = showSignup ? 'none' : 'block';
+            document.getElementById('signup-form').style.display = showSignup ? 'block' : 'none';
+        }
+    </script>
+</body>
+</html>
